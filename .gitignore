@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+*.log
+
+# Generated Vite build output used by the single-project Vercel deployment
+/public/
