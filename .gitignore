@@ -5,3 +5,6 @@ dist
 
 # Generated Vite build output used by the single-project Vercel deployment
 /public/
+
+.vercel
+.env*

@@ -1,9 +1,21 @@
-import { createApp } from "../backend-service/dist/app.js";
-import { assertCryptoReady } from "../backend-service/dist/security/crypto.js";
 
-// Vercel reuses warm function instances. Keep one Express app and its database
-// pool per instance; do not call listen() in a serverless function.
-assertCryptoReady();
-const app = createApp();
+// Cache the Express app across warm serverless invocations.
+let appPromise: Promise<any> | undefined;
 
-export default app;
+export default async function handler(req: any, res: any) {
+  appPromise ??= (async () => {
+    // Load ES modules dynamically instead of using require().
+    const [appModule, cryptoModule] = await Promise.all([
+      import("../backend-service/dist/app.js"),
+      import("../backend-service/dist/security/crypto.js"),
+    ]);
+
+    cryptoModule.assertCryptoReady();
+
+    return appModule.createApp();
+  })();
+
+  const app = await appPromise;
+
+  return app(req, res);
+}
