@@ -2,6 +2,12 @@
 
 This project already uses PostgreSQL through the Node `pg` driver and SQL migrations. Supabase is also PostgreSQL, so the ERP's existing SQL schema and query layer can be retained. This setup changes the database host to Supabase; it does **not** replace the ERP's current username/password/session authentication with Supabase Auth.
 
+## ERP users versus Supabase Auth users
+
+The ERP login page reads accounts from the application's `public.users` table and accepts a **username** plus password. Supabase Dashboard → Authentication manages a different table, `auth.users`; creating an Auth user does not create an ERP account and will not let that user sign in to the ERP. Likewise, ERP users do not appear in the Supabase Authentication list.
+
+Create and manage ERP accounts through **Administration → Users** in the application. The ERP stores Argon2id password hashes in `public.users`, not readable passwords. `SEED_ADMIN_PASSWORD` is only used by `npm run seed` when `public.users` is empty; it does not add or reset users in an already populated database. After a password is changed in the app, use the new password for the ERP login—the seed value is not kept in sync.
+
 ## 1. Create a Supabase project
 
 1. Create a project in the Supabase dashboard.
@@ -11,25 +17,38 @@ This project already uses PostgreSQL through the Node `pg` driver and SQL migrat
 
 ## 2. Configure the API
 
-1. From the repository root, copy `backend-service/.env.supabase.example` to the root `.env` file (`cp backend-service/.env.supabase.example .env`). The backend loads dotenv from the process working directory, which is the repository root for the workspace scripts.
+1. Copy `backend-service/.env.example` to `backend-service/.env` (`Copy-Item backend-service\\.env.example backend-service\\.env` in PowerShell).
 2. Replace `DATABASE_URL` with the exact Supabase Session Pooler URI from the dashboard. Keep the username, host, port and database name exactly as provided. URL-encode special characters in the password.
 3. Set `DATABASE_SSL=true`.
 4. Set a strong `SEED_ADMIN_PASSWORD` that meets the app's password policy, and generate a persistent encryption key with `openssl rand -base64 32` for `FIELD_ENCRYPTION_KEY`.
 5. Never commit `.env` or expose the database URI, database password, encryption key, or any Supabase service-role key to the frontend.
 
-## 3. Apply the existing schema
+## 3. Apply the schema
 
-From the monorepo root:
+For a **new Supabase project with no public application tables**, you can run the consolidated SQL script in Supabase Dashboard → SQL Editor:
+
+[`database/supabase-bootstrap.sql`](../database/supabase-bootstrap.sql)
+
+The script contains all 15 application migrations in order, records them in `schema_migrations`, and refuses to run if public tables or migration history already exist. It does not delete data. Do not run it on an existing ERP database.
+
+For an existing database, or if you prefer the migration runner, run from the monorepo root:
 
 ```bash
 npm install
 npm run migrate
+```
+
+The runner applies only the pending numbered SQL files in `database/migrations` and records them in `schema_migrations`. Keep these source migrations in the repository; the application needs them for reproducible schema upgrades.
+
+Then create the first admin only if `users` is empty:
+
+```bash
 npm run seed
 ```
 
-The migration runner applies the numbered SQL files in `database/migrations` in order and records them in `schema_migrations`. `npm run seed` creates the first super-admin and head-office branch only if the `users` table is empty. Run it only after setting a strong `SEED_ADMIN_PASSWORD`.
+Set `SEED_ADMIN_USERNAME=admin` and a strong `SEED_ADMIN_PASSWORD` in `backend-service/.env` first. The initial login requires changing that password. If users already exist, the seed command skips them; it does not reset or replace an existing user's password. Use the existing admin-user password reset workflow instead.
 
-For a new/empty Supabase project, `npm run migrate` is the intended setup. Do not also paste and execute the same migration files manually, or the migration history may become inconsistent.
+Use exactly one schema setup method for a new project: the guarded SQL script or `npm run migrate`. Do not run both. Either method preserves data; the SQL script refuses to run when public tables or migration history already exist.
 
 ## 4. Run the application
 
@@ -55,14 +74,5 @@ For local development, keep `WEB_ORIGIN=http://localhost:5173`. For Vercel, the 
 
 ## Project connection details
 
-The Supabase project connection details are prefilled in `backend-service/.env.supabase.example`:
-
-- Host: `db.ekxedchitaidumtkpvyq.supabase.co`
-- Port: `5432`
-- Database: `postgres`
-- User: `postgres`
-
-Copy that example to the repository-root `.env` and replace `YOUR_SUPABASE_DATABASE_PASSWORD` with the database password from your Supabase project. The backend reads `DATABASE_URL`; the individual `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, and `DATABASE_PASSWORD` entries are provided for reference. Keep the real `.env` file private and never commit it.
-
-If your network cannot reach the direct database host (for example, due to IPv4-only connectivity), use the Supabase Session Pooler connection string from Dashboard → Connect instead.
+Use the connection string shown by your own Supabase Dashboard → Connect page. Prefer the Session Pooler when the direct database host is unreachable from your network. The repository's `.env.example` contains local PostgreSQL placeholders only; never commit your actual Supabase URI, database password, encryption key, or service-role key.
 

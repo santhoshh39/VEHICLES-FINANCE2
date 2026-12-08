@@ -19,7 +19,7 @@ Vehicle Finance ERP (Monorepo)
 ## Run locally
 
 1. Create a PostgreSQL database, e.g. `vehicle_finance`.
-2. `cp backend-service/.env.example backend-service/.env` and set `DATABASE_URL`, `SEED_ADMIN_PASSWORD` and `FIELD_ENCRYPTION_KEY` (generate with `openssl rand -base64 32`). The API will not start without a valid key. **Back the key up separately from the database: without it, stored Aadhaar/PAN numbers cannot be read.**
+2. Copy `backend-service/.env.example` to `backend-service/.env` and set `DATABASE_URL`, `SEED_ADMIN_PASSWORD` and `FIELD_ENCRYPTION_KEY` (generate the latter with `openssl rand -base64 32`). The API workspace loads `.env` from `backend-service`. The API will not start without a valid key. **Back the key up separately from the database: without it, stored Aadhaar/PAN numbers cannot be read.**
 3. Install and prepare:
 
 ```
@@ -153,4 +153,4 @@ The full list of controls, how they are tested and what remains open is in `SECU
 
 ## Supabase PostgreSQL setup
 
-This monorepo can use Supabase-managed PostgreSQL without replacing its existing SQL schema or `pg` query layer. See [`supabase/README.md`](supabase/README.md) for project setup, connection-string configuration, migrations, seeding, and deployment security notes. Use `backend-service/.env.supabase.example` as the starting point for API environment variables.
+This monorepo can use Supabase-managed PostgreSQL without replacing its existing SQL schema or `pg` query layer. See [`supabase/README.md`](supabase/README.md) for project setup, connection-string configuration, migrations, seeding, and deployment security notes. Use `backend-service/.env.example` as the starting point for API environment variables; replace the local database URL with your Supabase Session Pooler URI and enable SSL.
